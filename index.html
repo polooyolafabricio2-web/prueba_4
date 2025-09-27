@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>¿Me perdonas?</title>
+  <style>
+    :root{
+      --bg:#f7f9fc;
+      --card:#ffffff;
+      --accent:#ff4d6d;
+      --muted:#6b6b6b;
+    }
+    *{box-sizing:border-box;font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;}
+    body{
+      margin:0;
+      min-height:100vh;
+      display:grid;
+      place-items:center;
+      background:linear-gradient(135deg,#fff7fb,#f0f8ff);
+      padding:20px;
+    }
+    .container{
+      width:100%;
+      max-width:520px;
+      padding:36px;
+      background:var(--card);
+      border-radius:14px;
+      box-shadow:0 10px 30px rgba(15,15,15,0.07);
+      text-align:center;
+      position:relative;
+    }
+    h1{margin:0 0 10px;font-size:2rem;color:#222;}
+    p.subtitle{margin:0 0 22px;color:var(--muted);}
+    .buttons{
+      display:flex;
+      gap:18px;
+      justify-content:center;
+      align-items:center;
+      position:relative;
+      min-height:56px;
+    }
+    button{
+      padding:10px 26px;
+      border-radius:999px;
+      border:2px solid transparent;
+      font-weight:700;
+      cursor:pointer;
+      transition:transform .12s ease, box-shadow .12s ease;
+      user-select:none;
+    }
+    button:active{transform:translateY(2px)}
+    .yes{
+      background:linear-gradient(90deg,#ff7b9c,#ff4d6d);
+      color:white;
+      box-shadow:0 8px 22px rgba(255,77,109,0.22);
+    }
+    .no{
+      background:white;
+      color:#333;
+      border:2px solid #eee;
+    }
+    .no.moving{position:absolute; z-index:5}
+    .overlay{
+      position:fixed;
+      inset:0;
+      display:none;
+      place-items:center;
+      backdrop-filter:blur(4px);
+      background:rgba(0,0,0,0.35);
+      z-index:60;
+    }
+    .overlay.show{display:grid}
+    .message{
+      background:white;
+      padding:26px;
+      border-radius:12px;
+      text-align:center;
+      max-width:92%;
+      box-shadow:0 18px 50px rgba(0,0,0,0.18);
+    }
+    .message h2{margin:0 0 8px;color:var(--accent)}
+    .hearts{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+    .heart{
+      position:absolute;
+      font-size:18px;
+      opacity:0.95;
+      transform:translateY(0);
+      animation:floatUp 3s linear infinite;
+    }
+    @keyframes floatUp{
+      0%{transform:translateY(120%);opacity:0}
+      10%{opacity:1}
+      100%{transform:translateY(-40%);opacity:0}
+    }
+    .footer{margin-top:18px;color:var(--muted);font-size:0.9rem}
+    /* Responsivo */
+    @media (max-width:420px){
+      h1{font-size:1.5rem}
+      .buttons{gap:12px}
+    }
+  </style>
+</head>
+<body>
+  <div class="container" role="main">
+    <h1>¿Me disculpas?😶</h1>
+    <p class="subtitle"></p>
+    <div class="buttons" id="buttonsWrap">
+      <button class="yes" id="yesBtn" aria-label="Sí, te perdono">Sí</button>
+      <button class="no" id="noBtn" aria-label="No (intentar presionar)">No</button>
+    </div>
+    <p class="footer">Hecho con el sudor de mi frente</p>
+  </div>
+
+  <div class="overlay" id="overlay" aria-hidden="true" role="dialog">
+    <div class="message" id="messageBox">
+      <h2>¡Gracias!</h2>
+      <p></p>
+      <div style="margin-top:12px;">
+        <button id="closeBtn">Cerrar</button>
+      </div>
+    </div>
+    <div class="hearts" id="hearts"></div>
+  </div>
+
+  <script>
+    const yesBtn = document.getElementById('yesBtn');
+    const noBtn  = document.getElementById('noBtn');
+    const overlay = document.getElementById('overlay');
+    const closeBtn = document.getElementById('closeBtn');
+    const hearts = document.getElementById('hearts');
+    const buttonsWrap = document.getElementById('buttonsWrap');
+
+    let evadeCount = 0;
+
+    function randWithin(max, min=0){ return Math.floor(Math.random()*(max-min+1))+min; }
+
+    function randomPositionWithin(parentRect, elemRect) {
+      const padding = 6;
+      const maxLeft = Math.max(0, parentRect.width - elemRect.width - padding);
+      const maxTop  = Math.max(0, parentRect.height - elemRect.height - padding);
+      const left = Math.max(padding, randWithin(maxLeft));
+      const top  = Math.max(padding, randWithin(maxTop));
+      return {left, top};
+    }
+
+    function moveNo(){
+      const parentRect = buttonsWrap.getBoundingClientRect();
+      const btnRect = noBtn.getBoundingClientRect();
+
+      if (evadeCount < 3) {
+        // primeras veces: intercambio visual con el botón "Sí"
+        const yesRect = yesBtn.getBoundingClientRect();
+        const yesLeft = yesRect.left - parentRect.left;
+        const noLeft  = btnRect.left - parentRect.left;
+        const yesTop  = yesRect.top  - parentRect.top;
+        const noTop   = btnRect.top   - parentRect.top;
+
+        yesBtn.style.transform = `translateX(${noLeft - yesLeft}px) translateY(${noTop - yesTop}px)`;
+        noBtn.style.transform  = `translateX(${yesLeft - noLeft}px) translateY(${yesTop - noTop}px)`;
+
+        setTimeout(()=>{
+          yesBtn.style.transform = '';
+          noBtn.style.transform = '';
+          // cambiar el orden DOM para que el "No" quede al principio (efecto swap real)
+          if (noBtn.previousElementSibling === yesBtn) {
+            buttonsWrap.insertBefore(noBtn, yesBtn);
+          } else {
+            buttonsWrap.appendChild(noBtn);
+          }
+        }, 260);
+      } else {
+        // después de varios intentos: mover el botón "No" a posición aleatoria dentro del contenedor
+        noBtn.classList.add('moving');
+        noBtn.style.position = 'absolute';
+        const pos = randomPositionWithin(parentRect, {width: btnRect.width, height: btnRect.height});
+        noBtn.style.left = pos.left + 'px';
+        noBtn.style.top  = pos.top  + 'px';
+      }
+      evadeCount++;
+    }
+
+    noBtn.addEventListener('mouseenter', moveNo);
+    noBtn.addEventListener('focus', moveNo);
+    noBtn.addEventListener('touchstart', (e)=>{ e.preventDefault(); moveNo(); }, {passive:false});
+    noBtn.addEventListener('click', (e)=>{ e.preventDefault(); moveNo(); });
+
+    yesBtn.addEventListener('click', ()=> {
+      overlay.classList.add('show');
+      overlay.setAttribute('aria-hidden','false');
+      createHearts();
+    });
+
+    closeBtn.addEventListener('click', ()=>{
+      overlay.classList.remove('show');
+      overlay.setAttribute('aria-hidden','true');
+      hearts.innerHTML = '';
+      evadeCount = 0; // resetear para que el "No" vuelva a su comportamiento inicial
+      // devolver el botón No a flujo normal (si estaba en absolute)
+      noBtn.classList.remove('moving');
+      noBtn.style.position = '';
+      noBtn.style.left = '';
+      noBtn.style.top = '';
+    });
+
+    overlay.addEventListener('click', (e)=> {
+      if (e.target === overlay){
+        closeBtn.click();
+      }
+    });
+
+    function createHearts(){
+      hearts.innerHTML = '';
+      const count = 12;
+      for (let i=0;i<count;i++){
+        const s = document.createElement('span');
+        s.className = 'heart';
+        s.textContent = ['😺','😺','🐄','🐄'][Math.floor(Math.random()*3)];
+        s.style.left = Math.random()*100 + '%';
+        s.style.fontSize = (12 + Math.random()*28) + 'px';
+        s.style.animationDelay = (Math.random()*1.5)+'s';
+        s.style.top = (80 + Math.random()*20) + '%';
+        hearts.appendChild(s);
+      }
+    }
+
+    window.addEventListener('resize', ()=>{
+      if (noBtn.classList.contains('moving')) {
+        const parentRect = buttonsWrap.getBoundingClientRect();
+        const btnRect = noBtn.getBoundingClientRect();
+        const left = Math.min(Math.max(6, parseFloat(noBtn.style.left || 0)), parentRect.width - btnRect.width - 6);
+        const top  = Math.min(Math.max(6, parseFloat(noBtn.style.top || 0)), parentRect.height - btnRect.height - 6);
+        noBtn.style.left = left + 'px';
+        noBtn.style.top  = top + 'px';
+      }
+    });
+  </script>
+</body>
+</html>
